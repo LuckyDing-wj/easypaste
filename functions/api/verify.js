@@ -11,8 +11,16 @@ export async function onRequestPost({ request, env }) {
   if (!checkSecret(env, request)) {
     return json({ error: 'Forbidden' }, 403);
   }
-  const body = await request.json().catch(() => ({}));
-  if (!env.CLIP_CODE || typeof body.code !== 'string' || !safeEq(body.code, env.CLIP_CODE)) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: 'Bad Request' }, 400);
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body) || typeof body.code !== 'string') {
+    return json({ error: 'Bad Request' }, 400);
+  }
+  if (!env.CLIP_CODE || !safeEq(body.code, env.CLIP_CODE)) {
     return json({ error: 'Forbidden' }, 403);
   }
   return json({ ok: true }, 200, { 'Set-Cookie': authCookie(await makeToken(env)) });

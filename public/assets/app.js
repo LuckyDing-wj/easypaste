@@ -102,12 +102,16 @@ function markUnsaved() {
   updatedAtEl.textContent = '未保存';
 }
 
-function markSaved(time) {
-  lastSaved = contentEl.value;
-  updatedAtEl.className = 'saved';
+function markSaved(time, savedContent = contentEl.value) {
+  lastSaved = savedContent;
   const text = '上次保存: ' + formatTime(time);
-  updatedAtEl.textContent = text;
   updatedAtEl.dataset.time = text;
+  if (contentEl.value === lastSaved) {
+    updatedAtEl.className = 'saved';
+    updatedAtEl.textContent = text;
+  } else {
+    markUnsaved();
+  }
 }
 
 function formatTime(iso) {
@@ -210,6 +214,7 @@ saveBtn.addEventListener('click', async () => {
     showMsg('内容超过 1 MiB 上限，无法保存', true);
     return;
   }
+  const submittedContent = contentEl.value;
   saving = true;
   saveBtn.disabled = true;
   try {
@@ -219,7 +224,7 @@ saveBtn.addEventListener('click', async () => {
         'Content-Type': 'application/json',
         'X-Clip-Secret': secret
       },
-      body: JSON.stringify({ content: contentEl.value })
+      body: JSON.stringify({ content: submittedContent })
     });
     if (res.status === 403) {
       showUnlock('访问已过期，请重新输入访问码');
@@ -233,7 +238,7 @@ saveBtn.addEventListener('click', async () => {
       showMsg('已保存');
       saveBtn.classList.add('saved');
       setTimeout(() => saveBtn.classList.remove('saved'), 1000);
-      markSaved(new Date().toISOString());
+      markSaved(new Date().toISOString(), submittedContent);
     }
   } catch (e) {
     showMsg('保存失败', true);

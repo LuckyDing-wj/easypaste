@@ -22,6 +22,9 @@ export async function onRequestPost(context) {
   } catch {
     return json({ error: 'Bad Request' }, 400);
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return json({ error: 'Bad Request' }, 400);
+  }
   const { content } = body;
 
   if (typeof content !== "string") {
