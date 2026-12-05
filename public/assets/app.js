@@ -16,7 +16,12 @@ const loadingOverlay = document.getElementById('loadingOverlay');
 const themeButtons = Array.from(document.querySelectorAll('[data-theme-option]'));
 const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
 
-const MAX_CONTENT = 1024 * 1024; // 与 set.js 的 1 MiB 上限一致
+const MAX_CONTENT_BYTES = 1024 * 1024; // 与 set.js 的 1 MiB 上限一致，按 UTF-8 字节计
+
+// 按 UTF-8 字节数计量（中文 3 字节/字符），与后端 set.js 口径一致
+function contentBytes(text) {
+  return new TextEncoder().encode(text).length;
+}
 
 // data-theme 只取 light|dark，system 模式由 matchMedia 解析
 function getThemeMode() {
@@ -210,7 +215,7 @@ unlockPanel.addEventListener('submit', async (e) => {
 let saving = false;
 saveBtn.addEventListener('click', async () => {
   if (!secret || saving) return;
-  if (contentEl.value.length > MAX_CONTENT) {
+  if (contentBytes(contentEl.value) > MAX_CONTENT_BYTES) {
     showMsg('内容超过 1 MiB 上限，无法保存', true);
     return;
   }

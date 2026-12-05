@@ -2,7 +2,7 @@ import { checkAuth } from './_auth.js';
 import { rateLimit } from './_rate.js';
 import { json } from './_headers.js';
 
-const MAX_CONTENT = 1024 * 1024; // 1 MiB，防巨块拖慢加载与耗尽流量
+const MAX_CONTENT_BYTES = 1024 * 1024; // 1 MiB，防巨块拖慢加载与耗尽流量（按 UTF-8 字节计）
 
 export async function onRequestPost(context) {
   const auth = await checkAuth(context.env, context.request);
@@ -14,6 +14,13 @@ export async function onRequestPost(context) {
   // 写路径限流：1 分钟窗口 6 次/IP，防写爆 KV 每日配额
   if (!(await rateLimit(context.env, context.request.headers.get('CF-Connecting-IP'), 60, 6))) {
     return json({ error: 'Too Many Requests' }, 429);
+  }
+
+  // 读 body 前先按 content-length 粗筛：JSON 包装后体积 ≥ 内容字节数，
+  // 超限时直接拒绝，避免超大 body 消耗带宽与内存（无 content-length 时靠下方 413 兜底）
+  const declaredLength = Number(context.request.headers.get('content-length'));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_CONTENT_BYTES) {
+    return json({ error: 'content too large' }, 413);
   }
 
   let body;
@@ -30,7 +37,8 @@ export async function onRequestPost(context) {
   if (typeof content !== "string") {
     return json({ error: "content must be a string" }, 400);
   }
-  if (content.length > MAX_CONTENT) {
+  // 按 UTF-8 字节数校验（中文 3 字节/字符），与前端、content-length 粗筛口径一致
+  if (new TextEncoder().encode(content).length > MAX_CONTENT_BYTES) {
     return json({ error: "content too large" }, 413);
   }
 
